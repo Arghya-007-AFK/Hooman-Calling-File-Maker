@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hooman Calling Sorter</title>
+<meta name="claude:search" content="A browser tool that turns a raw calling list and a Zoom links sheet into one calling CSV. Insert the two CSV files and it gives every phone number its session name, time, joining link and webinar ID, removes invalid phone numbers, and offers the final file with one download button. Drawn as a retro desktop instrument with a dot-matrix display, status lamps, counters, a line-quality gauge and a paper reject tape. A CSV merge, lookup and phone number validator.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2322282B'/%3E%3Ccircle cx='20' cy='44' r='5' fill='%2342E884'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%2342E884'/%3E%3Ccircle cx='44' cy='20' r='5' fill='%2342E884'/%3E%3Ccircle cx='44' cy='44' r='5' fill='%2312301F'/%3E%3Ccircle cx='20' cy='20' r='5' fill='%23FFB454'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{ /* one visual world, same in light and dark: a beige desktop instrument with a dark faceplate; results come out below it as paper cards */
+  color-scheme:light;
+  --room:#B9B2A2; --chassis:#DAD4C6; --chassis-hi:#EFEAE0; --chassis-lo:#B4AC9A;
+  --face:#22282B; --face-hi:#2C3437; --face-lo:#171C1E; --bezel:#0E1213; --engrave:#5C564A; --label:#98A6A8; --dim:#7E8C8F;
+  --green:#42E884; --green-dim:#123B26; --amber:#FFB454; --amber-dim:#4A3413; --red:#FF5347; --red-dim:#4A1512;
+  --paper:#FBF7EC; --paper-ink:#2A2622; --paper-line:#D8CFBB; --paper-mute:#7C7466; --ink-green:#1E7A4E; --ink-red:#B03A2B;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace; --sans:'Archivo',system-ui,sans-serif; }
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--room)}
+body{font-family:var(--sans);color:var(--paper-ink);display:flex;flex-direction:column;align-items:center;
+  padding:clamp(14px,3.5vw,44px) clamp(10px,3vw,28px);
+  background:radial-gradient(1200px 600px at 50% -10%,rgba(255,255,255,.35),transparent 60%),repeating-linear-gradient(0deg,rgba(0,0,0,.03) 0 1px,transparent 1px 3px),var(--room)}
+button,input{font-family:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+/* Claude's own share and comment controls sit in this row when the page is open in Claude. It is empty anywhere else. */
+claude-header.hostbar{display:flex;justify-content:flex-end;align-items:center;width:100%;max-width:880px;
+  --claude-color:#3A3428;--claude-background:transparent;--claude-font-family:var(--mono)}
+
+/* ---------- chassis ---------- */
+.machine{width:100%;max-width:880px;border-radius:18px;position:relative;padding:16px 16px 20px;
+  background:linear-gradient(180deg,var(--chassis-hi),var(--chassis) 12%,var(--chassis) 88%,var(--chassis-lo));
+  box-shadow:0 2px 0 rgba(255,255,255,.6) inset,0 -3px 0 rgba(0,0,0,.12) inset,0 18px 40px -12px rgba(30,25,15,.45),0 2px 6px rgba(30,25,15,.25)}
+.screw{position:absolute;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F5F1E7,#A79E8B 70%,#6E6656);
+  box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0 2px rgba(0,0,0,.06) inset}
+.screw::after{content:"";position:absolute;left:2px;right:2px;top:6px;height:2px;background:#5C5648;border-radius:2px;transform:rotate(38deg)}
+.screw.tl{top:10px;left:10px}.screw.tr{top:10px;right:10px}.screw.bl{bottom:10px;left:10px}.screw.br{bottom:10px;right:10px}
+.screw.tr::after{transform:rotate(-24deg)}.screw.bl::after{transform:rotate(80deg)}.screw.br::after{transform:rotate(8deg)}
+.plate{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 14px 14px}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand h1{font-weight:900;font-size:clamp(18px,3.4vw,26px);letter-spacing:.02em;color:#3A3428;text-shadow:0 1px 0 rgba(255,255,255,.7);text-transform:uppercase}
+.brand small{font:600 10px/1 var(--mono);letter-spacing:.22em;color:var(--engrave);border:1px solid var(--chassis-lo);border-radius:4px;padding:5px 8px;
+  background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(0,0,0,.03))}
+.plate-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-left:auto}
+.tag{font:600 9.5px/1.5 var(--mono);letter-spacing:.14em;color:var(--engrave);text-transform:uppercase;text-align:right}
+
+/* toggle switch */
+.switch{display:flex;align-items:center;gap:8px;border:0;background:none;cursor:pointer;padding:4px;border-radius:8px}
+.switch:focus-visible{outline:2px solid #3A3428;outline-offset:2px}
+.switch .well{width:46px;height:22px;border-radius:12px;position:relative;flex:none;background:linear-gradient(180deg,#8F8776,#B7AF9E);
+  box-shadow:0 2px 3px rgba(0,0,0,.35) inset,0 1px 0 rgba(255,255,255,.6)}
+.switch .knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFFDF6,#CFC7B4 65%,#8F8776);
+  box-shadow:0 2px 3px rgba(0,0,0,.4);transition:left .18s cubic-bezier(.5,1.6,.4,1)}
+.switch[aria-pressed="true"] .knob{left:26px}
+.switch[aria-pressed="true"] .well{background:linear-gradient(180deg,#6FA07F,#9CC7A6)}
+.switch .lbl{font:600 9.5px/1 var(--mono);letter-spacing:.18em;color:var(--engrave);text-align:left}
+.switch.onface:focus-visible{outline-color:var(--amber)}
+.switch.onface .lbl{color:var(--label);line-height:1.5}
+.switch.onface .well{background:linear-gradient(180deg,#070A0B,#1C2326);box-shadow:0 2px 3px rgba(0,0,0,.7) inset,0 1px 0 rgba(255,255,255,.08)}
+.switch.onface[aria-pressed="true"] .well{background:linear-gradient(180deg,#0E3A25,#1C6B45)}
+
+/* ---------- faceplate ---------- */
+.face{border-radius:12px;position:relative;overflow:hidden;padding:clamp(12px,2.6vw,22px);
+  background:linear-gradient(180deg,var(--face-hi),var(--face) 20%,var(--face) 80%,var(--face-lo)),var(--face);
+  box-shadow:0 0 0 1px var(--bezel),0 6px 14px rgba(0,0,0,.5) inset,0 1px 0 rgba(255,255,255,.35)}
+.face::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px)}
+.flabel{font:600 9px/1 var(--mono);letter-spacing:.22em;color:var(--label);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.flabel::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#3A4448,transparent)}
+.fnote{margin-top:8px;font:500 10.5px/1.6 var(--mono);letter-spacing:.04em;color:var(--dim)}
+.led{width:7px;height:7px;border-radius:50%;background:var(--green-dim);box-shadow:0 0 0 1px rgba(0,0,0,.5) inset;flex:none;transition:background .12s,box-shadow .12s}
+.led.on{background:var(--green);box-shadow:0 0 8px var(--green),0 0 2px var(--green)}
+.led.amber{background:var(--amber-dim)}.led.amber.on{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.led.red{background:var(--red-dim)}.led.red.on{background:var(--red);box-shadow:0 0 9px var(--red)}
+@media (prefers-reduced-motion:no-preference){.led.blink{animation:blink 1s steps(2) infinite} @keyframes blink{50%{filter:brightness(.25)}}}
+.screen{margin-top:8px;border-radius:8px;background:var(--bezel);box-shadow:0 3px 8px rgba(0,0,0,.65) inset,0 1px 0 rgba(255,255,255,.08);padding:10px 12px;position:relative;overflow:hidden}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.10),transparent 30%)}
+.screen canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+
+.disp-row{display:flex;gap:14px;align-items:stretch;flex-wrap:wrap}
+.marq-box{flex:1 1 320px;min-width:240px}
+.lamps{display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding-top:22px}
+.lamp-item{display:flex;align-items:center;gap:8px;font:600 8.5px/1 var(--mono);letter-spacing:.16em;color:var(--label)}
+.meters{display:grid;grid-template-columns:1fr 1fr 1fr 170px;gap:14px;margin-top:16px}
+.meter .screen{padding:8px 10px}
+.meter.k canvas{filter:drop-shadow(0 0 6px rgba(66,232,132,.35))}
+.meter.r canvas{filter:drop-shadow(0 0 6px rgba(255,83,71,.35))}
+.gauge-box .screen{padding:6px 8px 2px}
+.gauge-box svg{display:block;width:100%;height:auto}
+
+/* ---------- the two card slots ---------- */
+.slot-outer{margin-top:18px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+.slot{position:relative;display:block;cursor:pointer;border-radius:10px;background:linear-gradient(180deg,#1B2124,#12171A);
+  box-shadow:0 0 0 1px var(--bezel),0 4px 10px rgba(0,0,0,.6) inset;padding:18px 18px 14px;transition:box-shadow .2s;min-width:0}
+.slot:hover{box-shadow:0 0 0 1px #3A4448,0 4px 10px rgba(0,0,0,.6) inset}
+.slot:focus-within{outline:2px solid var(--amber);outline-offset:3px}
+.slot input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.slots.busy .slot{pointer-events:none}
+.slot-mouth{display:block;height:14px;border-radius:7px;position:relative;overflow:hidden;background:linear-gradient(180deg,#000,#0B0F10 55%,#1C2326);
+  box-shadow:0 1px 0 rgba(255,255,255,.06),0 -2px 4px rgba(0,0,0,.9) inset}
+.slot-mouth::before,.slot-mouth::after{content:"";position:absolute;top:3px;bottom:3px;width:5px;border-radius:3px;background:#2B3336}
+.slot-mouth::before{left:8px}.slot-mouth::after{right:8px}
+.slot-glow{position:absolute;left:12%;right:12%;top:2px;height:10px;border-radius:6px;background:var(--amber);opacity:0;filter:blur(6px);transition:opacity .15s}
+.slots.drag .slot-glow{opacity:.85}
+.slots.drag .slot{box-shadow:0 0 0 2px var(--amber),0 4px 10px rgba(0,0,0,.6) inset}
+.card-ghost{position:absolute;left:50%;top:-34px;width:150px;height:26px;margin-left:-75px;border-radius:4px;background:linear-gradient(180deg,#F6F1E4,#D9D2C0);
+  box-shadow:0 4px 8px rgba(0,0,0,.4);opacity:0;pointer-events:none}
+.slot.feed .card-ghost{animation:feed .45s cubic-bezier(.6,0,.9,.4) forwards}
+@keyframes feed{0%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(40px) scaleY(.4)}}
+.slot-cap{display:block;margin-top:12px;font:500 10px/1.6 var(--mono);letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+.slot-cap b{display:block;color:#C9D4D6;font-weight:600}
+.slot-cols{display:block;text-transform:none;letter-spacing:.02em}
+.slot-cols i{font-style:normal;color:var(--amber)}
+.slot-state{display:flex;align-items:baseline;gap:7px;margin-top:8px;font:500 10px/1.5 var(--mono);letter-spacing:.08em;color:#C9D4D6;overflow-wrap:anywhere;text-transform:none}
+.slot-state .led{align-self:center}
+.face-msg{margin-top:10px;font:500 11.5px/1.6 var(--mono);color:var(--amber)} .face-msg:empty{display:none}
+
+/* ---------- programme: time and order ---------- */
+.prog{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.screen-input{width:100%;background:transparent;border:0;outline:0;color:var(--green);font:600 20px/1.2 var(--mono);letter-spacing:.12em;caret-color:var(--amber)}
+.screen-input::placeholder{color:#3E4B4E;letter-spacing:.06em}
+.screen:focus-within{box-shadow:0 0 0 2px var(--amber),0 3px 8px rgba(0,0,0,.65) inset}
+.prog .switch{margin-top:10px}
+
+/* ---------- scanner ---------- */
+.scan-outer{margin-top:18px}
+.scanner{margin-top:8px;border-radius:8px;background:var(--bezel);box-shadow:0 3px 8px rgba(0,0,0,.65) inset;height:118px;overflow:hidden;position:relative;padding:8px 12px}
+.scanner.alarm{animation:alarm .25s}
+@keyframes alarm{0%,100%{box-shadow:0 3px 8px rgba(0,0,0,.65) inset}50%{box-shadow:0 0 0 2px var(--red) inset,0 3px 8px rgba(0,0,0,.65) inset}}
+.scan-row{font:500 12px/1.9 var(--mono);white-space:nowrap;display:flex;justify-content:space-between;gap:14px}
+.scan-row .n{color:#9FB3B6}
+.scan-row.ok .v{color:var(--green)}
+.scan-row.bad .n,.scan-row.bad .v{color:var(--red)}
+.scan-beam{position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--green),transparent);opacity:0}
+.scanner.live .scan-beam{opacity:.8}
+@media (prefers-reduced-motion:no-preference){
+  .scan-row{animation:drop-in .18s ease-out} @keyframes drop-in{from{transform:translateY(-8px);opacity:0}}
+  .scan-row.bad{animation:drop-in .18s ease-out,jolt .3s} @keyframes jolt{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  .scanner.live .scan-beam{animation:beam 1.2s linear infinite} @keyframes beam{from{top:0}to{top:100%}}
+}
+
+/* ---------- keys ---------- */
+.controls{display:flex;align-items:center;gap:16px;margin-top:20px;flex-wrap:wrap}
+.keycap{--cap:#E8E2D2;appearance:none;border:0;cursor:pointer;border-radius:10px;padding:0;background:#B9B19E;
+  box-shadow:0 5px 0 #8E8672,0 8px 12px rgba(0,0,0,.35);transition:transform .06s,box-shadow .06s}
+.keycap>span{display:block;border-radius:10px;padding:14px 22px;background:linear-gradient(180deg,#F7F3E8,var(--cap));
+  font:700 13px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:#3A3428}
+.keycap:hover:not([disabled])>span{background:linear-gradient(180deg,#FFFBF0,var(--cap))}
+.keycap:active:not([disabled]){transform:translateY(4px);box-shadow:0 1px 0 #8E8672,0 3px 6px rgba(0,0,0,.35)}
+.keycap:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+.keycap[disabled]{opacity:.35;cursor:default}
+.keycap.amberkey{background:#C98F3F;box-shadow:0 5px 0 #8A5F22,0 8px 12px rgba(0,0,0,.35)}
+.keycap.amberkey>span,.keycap.amberkey:hover:not([disabled])>span{background:linear-gradient(180deg,#FFD9A0,#F5B45E);color:#4A2F0C}
+.keycap.amberkey:active:not([disabled]){box-shadow:0 1px 0 #8A5F22,0 3px 6px rgba(0,0,0,.35)}
+.keycap.big>span{padding:17px 26px;font-size:14.5px}
+.save-msg{font:500 11px/1.6 var(--mono);letter-spacing:.04em;flex:1 1 220px} .save-msg:empty{display:none}
+.face .save-msg{color:var(--label)} .face .save-msg.good{color:var(--green)} .face .save-msg.warn{color:var(--amber)}
+
+/* ---------- reject tape ---------- */
+.tape-bay{margin-top:18px}
+.tape-slit{height:10px;border-radius:5px;margin-top:8px;background:linear-gradient(180deg,#000,#161B1D);box-shadow:0 -2px 4px rgba(0,0,0,.8) inset,0 1px 0 rgba(255,255,255,.06)}
+.tape-paper{width:min(560px,100%);margin:0 auto;background:var(--paper);border-radius:0 0 6px 6px;position:relative;box-shadow:0 10px 18px -8px rgba(0,0,0,.5);
+  max-height:0;overflow:hidden;transition:max-height .5s ease}
+.tape-paper.out{max-height:340px}
+.tape-scroll{max-height:300px;overflow:auto;padding:10px 26px 12px}
+.tape-paper::before,.tape-paper::after{content:"";position:absolute;top:6px;bottom:6px;width:12px;
+  background:radial-gradient(circle 2.5px at 6px 8px,rgba(0,0,0,.14) 2.4px,transparent 2.6px);background-size:12px 16px;background-repeat:repeat-y}
+.tape-paper::before{left:4px}.tape-paper::after{right:4px}
+.t-head{font:600 10px/1.7 var(--mono);letter-spacing:.14em;color:#8A8072;text-transform:uppercase;border-bottom:1px dashed var(--paper-line);padding-bottom:6px;margin-bottom:6px;overflow-wrap:anywhere}
+.t-row{display:flex;justify-content:space-between;gap:12px;font:500 11.5px/2 var(--mono);color:var(--paper-ink);border-bottom:1px dotted #E4DCC8;overflow:hidden}
+.t-row .r{color:var(--ink-red);white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){.t-row{animation:print .22s ease-out} @keyframes print{from{max-height:0;opacity:0}to{max-height:26px;opacity:1}}}
+.t-more{font:500 10.5px/2.4 var(--mono);color:#8A8072}
+.tape-paper.tear{animation:tear .4s ease-in forwards}
+@keyframes tear{to{transform:translateY(30px) rotate(2.5deg);opacity:0}}
+
+/* ---------- single line test ---------- */
+.linetest{margin-top:20px}
+.lt-grid{display:grid;grid-template-columns:1fr 220px;gap:16px;margin-top:8px}
+.lt-left .screen{padding:12px;margin-top:0}
+.lt-read{margin-top:10px;font:500 11px/1.6 var(--mono);letter-spacing:.08em;color:#9FB3B6;min-height:18px;text-transform:uppercase}
+.lt-read .ok{color:var(--green)}.lt-read .bad{color:var(--red)}
+.lt-lamps{display:flex;gap:18px;margin-top:12px}
+.big-lamp{display:flex;align-items:center;gap:9px;font:600 10px/1 var(--mono);letter-spacing:.16em;color:var(--label)}
+.big-lamp .led{width:12px;height:12px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.padkey{appearance:none;border:0;cursor:pointer;border-radius:8px;background:#8E8672;box-shadow:0 3px 0 #5F5947,0 5px 8px rgba(0,0,0,.35);padding:0;transition:transform .05s,box-shadow .05s}
+.padkey>span{display:block;border-radius:8px;padding:12px 0;text-align:center;background:linear-gradient(180deg,#F2EDDF,#DCD5C2);font:700 15px/1 var(--mono);color:#3A3428}
+.padkey:active{transform:translateY(3px);box-shadow:0 0 0 #5F5947,0 2px 4px rgba(0,0,0,.35)}
+.padkey:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+@media (max-width:720px){
+  .meters{grid-template-columns:1fr 1fr} .gauge-box{grid-column:span 2}
+  .slots,.prog{grid-template-columns:1fr} .lt-grid{grid-template-columns:1fr} .pad{max-width:260px}
+  .tag{text-align:left}
+}
+@media (max-width:460px){.meters{grid-template-columns:1fr} .gauge-box{grid-column:span 1}}
+</style>
+
+<claude-header class="hostbar"></claude-header>
+
+<div class="machine" id="machine">
+  <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+
+  <div class="plate">
+    <div class="brand">
+      <h1>Hooman Calling Sorter</h1>
+      <small>MODEL HCS-1</small>
+    </div>
+    <div class="plate-right">
+      <button type="button" class="switch" id="sndSwitch" aria-pressed="true" title="Sound on or off">
+        <span class="lbl">SND</span><span class="well"><span class="knob"></span></span>
+      </button>
+      <p class="tag">HOUSE OF EDTECH<br>CALLING OPS · SORTER</p>
+    </div>
+  </div>
+
+  <div class="face">
+    <!-- status -->
+    <div class="disp-row">
+      <div class="marq-box">
+        <p class="flabel">Status</p>
+        <div class="screen"><canvas id="marq"></canvas></div>
+        <p class="sr" id="marqSr" role="status" aria-live="polite"></p>
+      </div>
+      <div class="lamps" aria-hidden="true">
+        <span class="lamp-item"><span class="led amber" id="lampPwr"></span>POWER</span>
+        <span class="lamp-item"><span class="led" id="lampRdy"></span>READY</span>
+        <span class="lamp-item"><span class="led amber" id="lampBsy"></span>BUSY</span>
+        <span class="lamp-item"><span class="led red" id="lampFlt"></span>FAULT</span>
+      </div>
+    </div>
+
+    <!-- counters and gauge -->
+    <div class="meters">
+      <div class="meter"><p class="flabel">Lines in</p><div class="screen"><canvas id="cIn"></canvas></div></div>
+      <div class="meter k"><p class="flabel">Kept</p><div class="screen"><canvas id="cKeep"></canvas></div></div>
+      <div class="meter r"><p class="flabel">Removed</p><div class="screen"><canvas id="cCut"></canvas></div></div>
+      <div class="gauge-box"><p class="flabel">Line quality</p>
+        <div class="screen">
+          <svg id="gauge" viewBox="0 0 150 88" aria-hidden="true">
+            <path d="M14 78 A61 61 0 0 1 136 78" fill="none" stroke="#394347" stroke-width="7" stroke-linecap="round"/>
+            <path id="gArc" d="M14 78 A61 61 0 0 1 136 78" fill="none" stroke="#42E884" stroke-width="7" stroke-linecap="round" stroke-dasharray="192" stroke-dashoffset="192"/>
+            <g id="gTicks" stroke="#5E6B6F" stroke-width="1.5"></g>
+            <line id="gNeedle" x1="75" y1="78" x2="23" y2="78" stroke="#FFB454" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="75" cy="78" r="6" fill="#11181A" stroke="#5E6B6F" stroke-width="2"/>
+            <text id="gVal" x="75" y="66" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#9FB3B6">--</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- the two cards -->
+    <div class="slot-outer">
+      <p class="flabel">Line card slots</p>
+      <div class="slots" id="slots">
+        <label class="slot" id="slot-raw">
+          <input type="file" id="file-raw" accept=".csv,text/csv,text/plain" multiple aria-label="Insert the raw calling data CSV">
+          <span class="card-ghost"></span>
+          <span class="slot-mouth"><span class="slot-glow"></span></span>
+          <span class="slot-cap"><b>A · Raw calling data</b><span class="slot-cols">country_code · without country code · <i>Zoom</i></span></span>
+          <span class="slot-state"><span class="led amber" id="lamp-raw"></span><span id="txt-raw">EMPTY</span></span>
+        </label>
+        <label class="slot" id="slot-links">
+          <input type="file" id="file-links" accept=".csv,text/csv,text/plain" multiple aria-label="Insert the Zoom links sheet CSV">
+          <span class="card-ghost"></span>
+          <span class="slot-mouth"><span class="slot-glow"></span></span>
+          <span class="slot-cap"><b>B · Zoom links sheet</b><span class="slot-cols"><i>Zoom Account</i> · Topic Name · Joining Link · Webinar ID</span></span>
+          <span class="slot-state"><span class="led amber" id="lamp-links"></span><span id="txt-links">EMPTY</span></span>
+        </label>
+      </div>
+      <p class="fnote">Drop both CSVs anywhere on the machine, or click a slot. Lines are matched on Zoom = Zoom Account. The run starts by itself once both cards are in.</p>
+      <p class="face-msg" id="faceMsg" role="alert"></p>
+    </div>
+
+    <!-- time and order -->
+    <div class="prog">
+      <div>
+        <p class="flabel">Session time</p>
+        <div class="screen"><input class="screen-input" type="text" id="time-all" value="11:00 AM" autocomplete="off" spellcheck="false" aria-label="Session time"></div>
+        <p class="fnote">Goes in the time column. Neither card carries it. One session can have its own time on the Sessions card.</p>
+      </div>
+      <div>
+        <p class="flabel">Row order</p>
+        <button type="button" class="switch onface" id="orderSwitch" aria-pressed="true">
+          <span class="well"><span class="knob"></span></span><span class="lbl" id="orderLbl">GROUPED BY SESSION</span>
+        </button>
+        <p class="fnote">On: sessions follow the links sheet. Off: lines stay in the raw card's order.</p>
+      </div>
+    </div>
+
+    <!-- scanner -->
+    <div class="scan-outer">
+      <p class="flabel">Line scanner</p>
+      <div class="scanner" id="scanner"><span class="scan-beam"></span><div id="scanRows"></div></div>
+    </div>
+
+    <!-- keys -->
+    <div class="controls">
+      <button type="button" class="keycap amberkey big js-dl" id="dlBtn" disabled><span>&#x2B07; Download final CSV</span></button>
+      <button type="button" class="keycap amberkey big js-copy" id="copyBtn" hidden disabled><span>Copy final CSV</span></button>
+      <button type="button" class="keycap" id="tearBtn" disabled><span>Tear off tape</span></button>
+      <p class="save-msg" role="status"></p>
+    </div>
+
+    <!-- reject tape -->
+    <div class="tape-bay">
+      <p class="flabel">Reject printer · on-screen only, never saved</p>
+      <div class="tape-slit"></div>
+      <div class="tape-paper" id="tapePaper">
+        <div class="tape-scroll" id="tapeScroll">
+          <p class="t-head" id="tapeHead">REJECT TAPE</p>
+          <div id="tapeRows"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- single line test -->
+    <div class="linetest">
+      <p class="flabel">Test a single line</p>
+      <div class="lt-grid">
+        <div class="lt-left">
+          <div class="screen"><input class="screen-input" id="ltIn" placeholder="TYPE OR PASTE A NUMBER" autocomplete="off" spellcheck="false" inputmode="tel" aria-label="Phone number to test, with country code"></div>
+          <p class="lt-read" id="ltRead">&nbsp;</p>
+          <div class="lt-lamps">
+            <span class="big-lamp"><span class="led" id="ltOk"></span>VALID</span>
+            <span class="big-lamp"><span class="led red" id="ltBad"></span>FAULT</span>
+          </div>
+        </div>
+        <div class="pad" id="pad"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+/* ---------- rack: paper cards that come out of the machine ---------- */
+.rack{width:100%;max-width:880px;margin-top:20px;display:grid;gap:14px}
+.jobcard{position:relative;border-radius:12px;background:linear-gradient(180deg,#FDFBF4,#EFE9DA);box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 10px 24px -10px rgba(30,25,15,.5);
+  padding:16px 18px;overflow:hidden;min-width:0}
+@media (prefers-reduced-motion:no-preference){.jobcard{animation:eject .5s cubic-bezier(.2,1.2,.3,1)} @keyframes eject{from{transform:translateY(-26px);opacity:0}}}
+.jc-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+.jobcard.stamped .jc-top{padding-right:128px}
+.jc-name{font:600 13px/1.4 var(--mono);word-break:break-all}
+.jc-title{font:700 13px/1.4 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:#3A3428}
+.jc-meta{font:500 10.5px/1.5 var(--mono);color:var(--paper-mute);letter-spacing:.04em}
+.jc-stats{display:flex;gap:22px;margin-top:12px;flex-wrap:wrap}
+.jc-stat b{font:600 22px/1 var(--mono);font-variant-numeric:tabular-nums}
+.jc-stat.k b{color:var(--ink-green)}.jc-stat.r b{color:var(--ink-red)}
+.jc-stat i{display:block;font:600 9px/1 var(--mono);font-style:normal;letter-spacing:.16em;color:#8A8072;margin-top:6px;text-transform:uppercase}
+.jc-bar{height:5px;border-radius:3px;background:var(--ink-green);display:flex;overflow:hidden;margin-top:12px}
+.jc-bar .cut{background:var(--ink-red)}
+.jc-notes{list-style:none;margin-top:12px;display:grid;gap:5px}
+.jc-notes li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;font:500 11.5px/1.6 var(--mono)}
+.jc-notes .k{font-weight:600;font-size:9.5px;line-height:1.95;letter-spacing:.14em;text-transform:uppercase}
+.jc-notes .cut .k{color:var(--ink-red)} .jc-notes .chk .k{color:#9A5B00} .jc-notes .ok .k{color:var(--ink-green)} .jc-notes .inf .k{color:#8A8072}
+.jc-foot{display:flex;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap}
+.jobcard .save-msg{color:var(--paper-mute)} .jobcard .save-msg.good{color:var(--ink-green)} .jobcard .save-msg.warn{color:#9A5B00}
+.jc-tape{display:none;margin-top:12px;border-top:1px dashed var(--paper-line);padding-top:10px}
+.jc-tape.open{display:block}
+.jc-tape .tp{background:var(--paper);border:1px solid #E4DCC8;border-radius:6px;max-height:240px;overflow:auto;padding:8px 14px}
+.ghostbtn{background:none;border:0;cursor:pointer;padding:10px 2px;font:600 11px/1 var(--mono);letter-spacing:.1em;color:#8A8072;text-transform:uppercase;
+  text-decoration:underline;text-underline-offset:3px;text-decoration-color:#C9C0AB}
+.ghostbtn.inline{padding:0;font-size:10.5px}
+.ghostbtn:hover{color:#3A3428}
+.ghostbtn:focus-visible{outline:2px solid #3A3428;outline-offset:2px;border-radius:4px}
+.stamp{position:absolute;right:16px;top:12px;color:var(--ink-green);border:3px solid var(--ink-green);border-radius:8px;font:900 15px/1 var(--sans);letter-spacing:.12em;
+  padding:8px 12px;text-transform:uppercase;transform:rotate(-9deg);opacity:.85;mix-blend-mode:multiply;pointer-events:none}
+.stamp.bad{color:var(--ink-red);border-color:var(--ink-red)}
+@media (prefers-reduced-motion:no-preference){.stamp{animation:slam .35s cubic-bezier(.3,1.6,.4,1)} @keyframes slam{0%{transform:rotate(-9deg) scale(2.6);opacity:0}60%{opacity:1}100%{transform:rotate(-9deg) scale(1)}}}
+
+.tscroll{overflow-x:auto;margin-top:12px;background:var(--paper);border:1px solid #E4DCC8;border-radius:8px}
+.ptable{border-collapse:collapse;width:100%;font:500 11.5px/1.6 var(--mono)}
+.ptable th{text-align:left;font:600 9px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#8A8072;padding:9px 12px;border-bottom:1px dashed var(--paper-line);white-space:nowrap}
+.ptable td{padding:9px 12px;border-bottom:1px dotted #E4DCC8;vertical-align:top}
+.ptable tbody tr:last-child td{border-bottom:0}
+.ptable tfoot td{border-top:1px dashed var(--paper-line);border-bottom:0;font-weight:600}
+.ptable .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ptable.sessions{min-width:800px}
+.ptable.sessions th:nth-child(1){width:120px} .ptable.sessions th:nth-child(3){width:114px} .ptable.sessions th:nth-child(4){width:205px} .ptable.sessions th:nth-child(5){width:72px}
+.ptable.preview{min-width:700px} .ptable.preview th{text-transform:none;letter-spacing:.02em;font-size:10.5px}
+.ptable.preview td{white-space:nowrap} .ptable.preview td.wrap{white-space:normal;min-width:190px} .ptable.preview td.link{white-space:normal;overflow-wrap:anywhere;min-width:210px}
+.acct{display:inline-block;padding:1px 8px;border:1px solid #C9C0AB;border-radius:4px;background:#F3EDDD;font-weight:600;white-space:nowrap}
+.pin{width:100%;min-width:0;font:500 12px/1.3 var(--mono);color:var(--paper-ink);background:#FFFDF6;border:1px solid var(--paper-line);border-radius:5px;padding:7px 9px}
+.pin:focus-visible{outline:2px solid #3A3428;outline-offset:1px}
+.pin.time{width:92px}
+textarea.pin{display:block;resize:none;overflow:hidden;line-height:1.45}
+.cell-sub{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:10.5px;color:var(--paper-mute)}
+.cell-sub .from{overflow-wrap:anywhere}
+.wid{white-space:nowrap} .wlink{font-size:10.5px;color:var(--paper-mute);overflow-wrap:anywhere;margin-top:3px}
+.none{color:#8A8072}
+</style>
+<section class="rack" id="rack"></section>
+
+<script id="core">
+/* ---------- core: reading, matching and number checking. No page access. ---------- */
+
+const OUT_HEADER = ['phone', 'session_name', 'time', 'zoom_link', 'id'];
+
+/* Reads CSV text into rows of cells. Handles quotes, CRLF, a BOM, and comma, semicolon or tab files. */
+function parseCSV(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const firstBreak = text.search(/[\r\n]/);
+  const firstLine = firstBreak === -1 ? text : text.slice(0, firstBreak);
+  let delim = ',', best = 0;
+  for (const d of [',', ';', '\t']) {
+    const n = firstLine.split(d).length - 1;
+    if (n > best) { best = n; delim = d; }
+  }
+  const rows = [];
+  let row = [], field = '', quoted = false, i = 0;
+  const len = text.length;
+  while (i < len) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+        quoted = false; i++; continue;
+      }
+      field += ch; i++; continue;
+    }
+    if (ch === '"' && field === '') { quoted = true; i++; continue; }
+    if (ch === delim) { row.push(field); field = ''; i++; continue; }
+    if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = ''; i++; continue;
+    }
+    field += ch; i++;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+
+function csvCell(value) {
+  const s = String(value ?? '');
+  return /[",\r\n]/.test(s) || s !== s.trim() ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+/* Header names are compared without case, spaces or punctuation: "Zoom Account" = "zoom_account". */
+const normHeader = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/* Zoom account names are compared without case, spaces, hyphens, dots or underscores: "OM Zoom" = "om-zoom". */
+const accountKey = s => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\s\-_.]+/g, '');
+
+function findCol(headers, tests, taken) {
+  for (const test of tests) {
+    const i = headers.findIndex((h, idx) => !taken.includes(idx) && test(h));
+    if (i !== -1) return i;
+  }
+  return -1;
+}
+
+function detectLinksCols(headerRow) {
+  const H = headerRow.map(normHeader);
+  const link = findCol(H, [h => h === 'joininglink', h => h.includes('link'), h => h.includes('url')], []);
+  const id = findCol(H, [h => h === 'webinarid', h => /(webinar|meeting)id/.test(h), h => h === 'id', h => h.endsWith('id')], [link]);
+  const account = findCol(H, [h => h === 'zoomaccount', h => h.includes('account'), h => h === 'zoom', h => h.includes('zoom')], [link, id]);
+  const topic = findCol(H, [h => h === 'topicname', h => h.includes('topic'), h => h.includes('session'), h => h.includes('title'), h => h.includes('name')], [link, id, account]);
+  return { account, topic, link, id };
+}
+
+function detectRawCols(headerRow) {
+  const H = headerRow.map(normHeader);
+  const zoom = findCol(H, [h => h === 'zoom', h => h === 'zoomaccount', h => h.includes('zoom') && !/link|url|id$/.test(h), h => h.includes('account')], []);
+  const number = findCol(H, [
+    h => h === 'withoutcountrycode', h => h.includes('without'),
+    h => /^(phone|mobile|number|contact)(number|no)?$/.test(h),
+    h => h.includes('phone') || h.includes('mobile') || h.includes('number'),
+  ], [zoom]);
+  const cc = findCol(H, [h => h === 'countrycode', h => h.includes('country') && !h.includes('without'), h => /^(cc|isd|isdcode|dialcode|code)$/.test(h)], [zoom, number]);
+  return { cc, number, zoom };
+}
+
+/* Tells the two cards apart from their header rows, so a card put in the wrong slot still lands in the right one. */
+function fileKind(headerRow) {
+  const L = detectLinksCols(headerRow), R = detectRawCols(headerRow);
+  if (L.link !== -1 && L.account !== -1) return 'links';
+  if (R.number !== -1 && R.zoom !== -1) return 'raw';
+  return 'unknown';
+}
+
+const MONTHS = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])';
+const YEAR = '(?:,?\\s*(?:19|20)\\d{2}(?![0-9]))?';
+const DATE = '(?:\\d{1,2}\\s*(?:st|nd|rd|th)?\\s*(?:of\\s+)?' + MONTHS + YEAR +
+  '|' + MONTHS + '\\s*\\d{1,2}(?:st|nd|rd|th)?(?![a-z0-9])' + YEAR +
+  '|\\d{1,2}[\\/.]\\d{1,2}(?:[\\/.]\\d{2,4})?(?![0-9]))';
+/* Where the date can sit in a topic: after a dash (or bar, colon, comma), or bare as "27th December". */
+const DATE_FORMS = [
+  new RegExp('\\s*[-\\u2013\\u2014|:,]\\s*' + DATE, 'i'),
+  new RegExp('\\s+\\d{1,2}(?:st|nd|rd|th)\\s+(?:of\\s+)?' + MONTHS + YEAR, 'i'),
+];
+/* Anything in round or square brackets, and a bracket opened near the end but never closed. */
+const BRACKETS = /\s*(?:\([^()]*\)|\[[^\[\]]*\]|[(\[][^()\[\]]*$)/g;
+
+/* The session name is the topic without the dash, the date and anything in brackets.
+   "AI Tools Workshop - 27th December (28K)" becomes "AI Tools Workshop". */
+function cleanSessionName(topic) {
+  const t = String(topic ?? '').trim();
+  let cut = t, before;
+  do { before = cut; cut = cut.replace(BRACKETS, ' '); } while (cut !== before);
+  const form = DATE_FORMS.find(re => re.test(cut));
+  if (form) cut = cut.replace(form, ' ');
+  cut = cut.replace(/\s+/g, ' ').replace(/^[\s\-\u2013\u2014|:,]+|[\s\-\u2013\u2014|:,]+$/g, '');
+  return cut || t;
+}
+
+/* "11", "11am", "11.00 a.m." and "23:30" become "11:00 AM" style. Anything else is left as typed. */
+function normTime(value) {
+  const t = String(value ?? '').trim().replace(/\s+/g, ' ');
+  let m = t.match(/^(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?\s*m?\.?$/i);
+  if (m && +m[1] >= 1 && +m[1] <= 12 && +(m[2] ?? 0) < 60) return `${+m[1]}:${m[2] ?? '00'} ${m[3].toUpperCase()}M`;
+  m = t.match(/^(\d{1,2})[:.](\d{2})$/);
+  if (m && +m[1] <= 23 && +m[2] < 60) return `${+m[1] % 12 || 12}:${m[2]} ${+m[1] >= 12 ? 'PM' : 'AM'}`;
+  return t;
+}
+
+function readLinks(rows) {
+  const cols = detectLinksCols(rows[0]);
+  const missing = [['account', 'Zoom Account'], ['topic', 'Topic Name'], ['link', 'Joining Link'], ['id', 'Webinar ID']]
+    .filter(([k]) => cols[k] === -1).map(([, label]) => label);
+  if (missing.length) return { error: `This sheet has no ${missing.join(' or ')} column. Its columns are: ${rows[0].join(', ')}.` };
+  const list = [], map = new Map(), repeats = [];
+  for (let r = 1; r < rows.length; r++) {
+    const cell = c => String(rows[r][c] ?? '').trim();
+    const account = cell(cols.account), key = accountKey(account);
+    if (!key) continue;
+    if (map.has(key)) { repeats.push(account); continue; }
+    const entry = { key, account, topic: cell(cols.topic), clean: cleanSessionName(cell(cols.topic)), link: cell(cols.link), id: cell(cols.id) };
+    map.set(key, entry); list.push(entry);
+  }
+  if (!list.length) return { error: 'This sheet has no rows with a Zoom account.' };
+  return { list, map, repeats, total: list.length };
+}
+
+function readRaw(rows) {
+  const cols = detectRawCols(rows[0]);
+  if (cols.number === -1 || cols.zoom === -1) {
+    const miss = cols.number === -1 ? 'phone number' : 'Zoom';
+    return { error: `This file has no ${miss} column. Its columns are: ${rows[0].join(', ')}.` };
+  }
+  const recs = [], blank = [], damaged = [];
+  for (let r = 1; r < rows.length; r++) {
+    const cell = c => (c === -1 ? '' : String(rows[r][c] ?? '').trim());
+    const numText = cell(cols.number), zoom = cell(cols.zoom);
+    if (/^\d+(\.\d+)?e\+?\d+$/i.test(numText)) { damaged.push({ src: r, text: numText }); continue; }
+    const num = numText.replace(/\.0+$/, '').replace(/\D/g, '');
+    const cc = cell(cols.cc).replace(/\.0+$/, '').replace(/\D/g, '');
+    if (!num) { blank.push({ src: r }); continue; }
+    recs.push({ phone: cc + num, zoom, key: accountKey(zoom), src: r, ok: false, reason: '' });
+  }
+  return { rows, recs, blank, damaged, total: rows.length - 1, hasCountryCode: cols.cc !== -1, validated: false };
+}
+
+/* The number check, the same verdict as the Hooman Contact Validator (HCV-3):
+   keep the digits, read them as an international number, keep it only if the library says it is valid. */
+function phoneVerdict(text, lp) {
+  const digits = String(text ?? '').replace(/\D/g, '');
+  if (!digits) return { ok: false, reason: 'EMPTY' };
+  const num = lp.parsePhoneNumberFromString('+' + digits);
+  if (!num) return { ok: false, reason: 'UNPARSEABLE' };
+  if (num.isValid()) return { ok: true };
+  const cc = num.countryCallingCode ? '+' + num.countryCallingCode : '+?';
+  return { ok: false, reason: cc + ' PATTERN FAIL \u00B7 LEN ' + digits.length };
+}
+
+const noMatchReason = rec => 'NO ZOOM MATCH \u00B7 ' + (rec.zoom || 'BLANK').toUpperCase();
+
+/* Builds the final list: valid numbers whose Zoom account is in the links sheet, in the chosen order.
+   Expects every line in raw.recs to carry its verdict already (ok, reason). */
+function buildResult(raw, links, order) {
+  const buckets = new Map(links.list.map(e => [e.key, []]));
+  const kept = [], unmatched = [], unmatchedCounts = new Map(), rejects = [];
+  for (const b of raw.blank) rejects.push({ phone: '', reason: 'EMPTY' });
+  for (const d of raw.damaged) rejects.push({ phone: d.text, reason: 'EXCEL DAMAGED' });
+  let invalid = 0;
+  for (const rec of raw.recs) {
+    if (!rec.ok) { invalid++; rejects.push({ phone: rec.phone, reason: rec.reason }); continue; }
+    const bucket = buckets.get(rec.key);
+    if (bucket) { bucket.push(rec); kept.push(rec); continue; }
+    unmatched.push(rec);
+    const label = rec.zoom || '(blank)';
+    unmatchedCounts.set(label, (unmatchedCounts.get(label) || 0) + 1);
+    rejects.push({ phone: rec.phone, reason: noMatchReason(rec) });
+  }
+  const rows = order === 'raw' ? kept : [].concat(...links.list.map(e => buckets.get(e.key)));
+  const counts = new Map(links.list.map(e => [e.key, buckets.get(e.key).length]));
+  const seen = new Set(), repeated = [];
+  for (const rec of rows) { if (seen.has(rec.phone)) repeated.push(rec); else seen.add(rec.phone); }
+  return { rows, counts, unmatched, unmatchedCounts, rejects, invalid, repeated, total: raw.total, removed: raw.total - rows.length };
+}
+
+/* The finished file as text. nameOf and timeOf give the session name and time for a links-sheet entry. */
+function buildCSV(result, links, nameOf, timeOf) {
+  const tails = new Map(links.list.map(e => [e.key, ',' + [nameOf(e), timeOf(e), e.link, e.id].map(csvCell).join(',')]));
+  const lines = new Array(result.rows.length + 1);
+  lines[0] = OUT_HEADER.join(',');
+  for (let i = 0; i < result.rows.length; i++) lines[i + 1] = result.rows[i].phone + tails.get(result.rows[i].key);
+  return lines.join('\r\n');
+}
+
+/* A set of raw lines as CSV text in the raw card's own layout, for "download these lines". */
+function rawRowsCSV(raw, recs) {
+  return [raw.rows[0], ...recs.map(rec => raw.rows[rec.src])].map(r => r.map(csvCell).join(',')).join('\r\n');
+}
+</script>
+
+<script id="app">
+/* ---------- the instrument ---------- */
+
+const OUT_NAME = 'AI_Hooman_Calling_Sorted_Data.csv';
+const ENGINE_URL = 'https://cdn.jsdelivr.net/npm/libphonenumber-js@1.13.8/bundle/libphonenumber-max.min.js';
+const PREVIEW_ROWS = 6, TAPE_CAP = 400, BATCH = 2000;
+const ENGINE_FAULT_MSG = 'The phone number checker could not load, so no file can be made. It needs an internet connection. Check the connection and reload the page.';
+
+/* What the person has set. Claude keeps it across a refresh of the page where it can. */
+const state = { time: '11:00 AM', order: 'grouped', nameOv: {}, timeOv: {}, sound: true };
+
+let raw = null, links = null, result = null;
+let busy = false, pending = false, lastMs = 0;
+const slotErr = { raw: '', links: '' };
+
+const $ = id => document.getElementById(id);
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = n => n.toLocaleString('en-IN');
+const linesWord = n => (n === 1 ? '1 line' : fmt(n) + ' lines');
+
+function el(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k === 'value') node.value = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) node.append(kid);
+  return node;
+}
+const keycap = (label, extra, onclick) => el('button', { type: 'button', class: 'keycap ' + (extra || ''), onclick }, el('span', { text: label }));
+
+const ovKey = e => e.key + '|' + e.topic;
+const nameOf = e => state.nameOv[ovKey(e)] ?? e.clean;
+const timeOf = e => state.timeOv[ovKey(e)] ?? state.time;
+
+/* ---------- dot-matrix displays ---------- */
+const FONT = {
+  ' ':[0,0,0,0,0,0,0],
+  '0':[14,17,19,21,25,17,14],'1':[4,12,4,4,4,4,14],'2':[14,17,1,2,4,8,31],'3':[31,2,4,2,1,17,14],'4':[2,6,10,18,31,2,2],
+  '5':[31,16,30,1,1,17,14],'6':[6,8,16,30,17,17,14],'7':[31,1,2,4,8,8,8],'8':[14,17,17,14,17,17,14],'9':[14,17,17,15,1,2,12],
+  'A':[14,17,17,31,17,17,17],'B':[30,17,17,30,17,17,30],'C':[14,17,16,16,16,17,14],'D':[30,17,17,17,17,17,30],'E':[31,16,16,30,16,16,31],
+  'F':[31,16,16,30,16,16,16],'G':[14,17,16,23,17,17,15],'H':[17,17,17,31,17,17,17],'I':[14,4,4,4,4,4,14],'J':[1,1,1,1,17,17,14],
+  'K':[17,18,20,24,20,18,17],'L':[16,16,16,16,16,16,31],'M':[17,27,21,21,17,17,17],'N':[17,25,21,19,17,17,17],'O':[14,17,17,17,17,17,14],
+  'P':[30,17,17,30,16,16,16],'Q':[14,17,17,17,21,18,13],'R':[30,17,17,30,20,18,17],'S':[15,16,16,14,1,1,30],'T':[31,4,4,4,4,4,4],
+  'U':[17,17,17,17,17,17,14],'V':[17,17,17,17,17,10,4],'W':[17,17,17,21,21,27,17],'X':[17,17,10,4,10,17,17],'Y':[17,17,10,4,4,4,4],
+  'Z':[31,1,2,4,8,16,31],
+  '+':[0,4,4,31,4,4,0],'-':[0,0,0,14,0,0,0],'.':[0,0,0,0,0,12,12],',':[0,0,0,0,12,4,8],':':[0,12,12,0,12,12,0],'%':[25,26,2,4,8,11,19],
+  '/':[1,1,2,4,8,16,16],'#':[10,31,10,10,10,31,10],'_':[0,0,0,0,0,0,31],'=':[0,0,31,0,31,0,0],
+  '@':[0,1,3,22,28,8,0] /* drawn as a tick */
+};
+
+class Dot {
+  constructor(canvas, cols, opt) {
+    this.cv = canvas; this.cols = cols;
+    this.dot = opt.dot; this.gap = opt.gap; this.on = opt.on; this.off = opt.off; this.glow = opt.glow;
+    const cell = this.dot + this.gap;
+    const W = cols * (5 * cell + this.gap * 2) + this.gap, H = 7 * cell + this.gap * 3;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.aspectRatio = W + '/' + H;
+    this.ctx = canvas.getContext('2d');
+    this.ctx.scale(dpr, dpr);
+    this.state = new Uint8Array(cols * 35);
+    this.next = new Uint8Array(cols * 35);
+    this.text = null; this.flick = 0;
+    this.setText('');
+  }
+  setText(t, align) {
+    t = String(t).toUpperCase();
+    if (t.length > this.cols) t = t.slice(0, this.cols);
+    t = align === 'right' ? t.padStart(this.cols, ' ') : t.padEnd(this.cols, ' ');
+    if (t === this.text) return;
+    this.text = t;
+    this.next.fill(0);
+    for (let c = 0; c < this.cols; c++) {
+      const g = FONT[t[c]] || FONT[' '];
+      for (let r = 0; r < 7; r++) for (let x = 0; x < 5; x++) if (g[r] >> (4 - x) & 1) this.next[c * 35 + r * 5 + x] = 1;
+    }
+    this.flick = RM ? 0 : 2;
+    this.render();
+  }
+  render() {
+    const { ctx, dot, gap } = this, cell = dot + gap;
+    ctx.clearRect(0, 0, this.cv.width, this.cv.height);
+    ctx.shadowColor = this.on;
+    for (let c = 0; c < this.cols; c++) {
+      const ox = gap + c * (5 * cell + gap * 2);
+      for (let r = 0; r < 7; r++) for (let x = 0; x < 5; x++) {
+        const i = c * 35 + r * 5 + x;
+        let lit = this.next[i];
+        if (this.flick && this.state[i] !== this.next[i] && Math.random() < .5) lit = Math.random() < .5 ? 1 : 0;
+        ctx.shadowBlur = lit ? this.glow : 0;
+        ctx.fillStyle = lit ? this.on : this.off;
+        ctx.beginPath();
+        ctx.arc(ox + x * cell + dot / 2, gap * 1.5 + r * cell + dot / 2, dot / 2, 0, 7);
+        ctx.fill();
+      }
+    }
+    if (this.flick) { this.flick--; requestAnimationFrame(() => this.render()); }
+    else this.state.set(this.next);
+  }
+}
+
+const marq  = new Dot($('marq'), 30, { dot: 3, gap: 1.6, on: '#FFB454', off: '#3A2A10', glow: 4 });
+const cIn   = new Dot($('cIn'),   8, { dot: 4, gap: 2, on: '#C9D4D6', off: '#26302F', glow: 3 });
+const cKeep = new Dot($('cKeep'), 8, { dot: 4, gap: 2, on: '#42E884', off: '#12301F', glow: 5 });
+const cCut  = new Dot($('cCut'),  8, { dot: 4, gap: 2, on: '#FF5347', off: '#3A1310', glow: 5 });
+function counters(a, b, c) { cIn.setText(a, 'right'); cKeep.setText(b, 'right'); cCut.setText(c, 'right'); }
+counters('0', '0', '0');
+
+/* Status line. Long text scrolls. */
+let marqTimer = null;
+function say(text, scroll) {
+  const t = String(text).toUpperCase();
+  $('marqSr').textContent = text;
+  clearInterval(marqTimer);
+  if (!scroll || RM || t.length <= 30) { marq.setText(t); return; }
+  let p = 0;
+  const loop = t + '   ..   ';
+  marqTimer = setInterval(() => { marq.setText((loop + loop).slice(p, p + 30)); p = (p + 1) % loop.length; }, 130);
+}
+
+/* ---------- gauge ---------- */
+(function drawTicks() {
+  const g = $('gTicks'), NS = 'http://www.w3.org/2000/svg';
+  for (let i = 0; i <= 10; i++) {
+    const a = Math.PI - i / 10 * Math.PI, line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', 75 + Math.cos(a) * 55); line.setAttribute('y1', 78 - Math.sin(a) * 55);
+    line.setAttribute('x2', 75 + Math.cos(a) * 61); line.setAttribute('y2', 78 - Math.sin(a) * 61);
+    g.appendChild(line);
+  }
+})();
+let gA = 0, gV = 0, gT = 0, gRun = false, gShown = false;
+function gaugeTo(pct, show) {
+  gT = Math.max(0, Math.min(100, pct));
+  gShown = show !== false;
+  if (!gRun) { gRun = true; requestAnimationFrame(gaugeStep); }
+}
+function gaugeStep() {
+  if (RM) gA = gT; else { gV += (gT - gA) * .09; gV *= .82; gA += gV; }
+  const ang = Math.PI - gA / 100 * Math.PI;
+  $('gNeedle').setAttribute('x2', 75 + Math.cos(ang) * 52);
+  $('gNeedle').setAttribute('y2', 78 - Math.sin(ang) * 52);
+  $('gArc').setAttribute('stroke-dashoffset', 192 - Math.max(0, Math.min(100, gA)) / 100 * 192);
+  const pct = gT < 100 ? Math.min(gA, 99.9) : gA;   /* never shows 100 unless every line was kept */
+  $('gVal').textContent = !gShown ? '--' : (Math.abs(pct - Math.round(pct)) < .05 ? Math.round(pct) : pct.toFixed(1)) + '%';
+  if (Math.abs(gT - gA) > .15 || Math.abs(gV) > .15) requestAnimationFrame(gaugeStep);
+  else { gRun = false; gA = gT; }
+}
+
+/* ---------- sound ---------- */
+const Snd = (() => {
+  let ctx = null, master = null;
+  function boot() {
+    if (ctx) return;
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain(); master.gain.value = state.sound ? .5 : 0;
+      master.connect(ctx.destination);
+    } catch (e) { ctx = null; }
+  }
+  function env(type, f0, f1, dur, vol) {
+    if (!ctx || !state.sound) return;
+    try {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, ctx.currentTime);
+      if (f1) o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), ctx.currentTime + dur);
+      g.gain.setValueAtTime(vol, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + dur);
+      o.connect(g); g.connect(master);
+      o.start(); o.stop(ctx.currentTime + dur + .02);
+    } catch (e) { /* sound is a nicety; the run goes on without it */ }
+  }
+  return {
+    boot,
+    setOn(on) { if (master) master.gain.value = on ? .5 : 0; },
+    click()  { env('square', 320, 0, .04, .12); },
+    tick()   { env('square', 1750, 0, .015, .05); },
+    buzz()   { env('sawtooth', 130, 70, .12, .12); },
+    insert() { env('triangle', 640, 180, .22, .14); },
+    stamp()  { env('sine', 90, 40, .13, .3); env('square', 200, 0, .03, .1); },
+    tear()   { env('sawtooth', 900, 200, .18, .07); },
+    chime()  { [880, 1108, 1318].forEach((f, i) => setTimeout(() => env('sine', f, 0, .35, .16), i * 110)); }
+  };
+})();
+
+/* ---------- lamps ---------- */
+const lamp = { pwr: $('lampPwr'), rdy: $('lampRdy'), bsy: $('lampBsy'), flt: $('lampFlt') };
+function L(node, on, blink) { node.classList.toggle('on', !!on); node.classList.toggle('blink', !!blink); }
+function flashFault() { L(lamp.flt, 1); setTimeout(() => L(lamp.flt, 0), 1500); }
+function lampChase() {
+  const seq = [lamp.rdy, lamp.bsy, lamp.flt];
+  seq.forEach((l, i) => { setTimeout(() => L(l, 1), i * 90); setTimeout(() => L(l, 0), i * 90 + 180); });
+  setTimeout(() => L(lamp.rdy, 1), seq.length * 90 + 200);
+}
+
+/* ---------- the number-check engine (Google libphonenumber, same build as HCV-3) ---------- */
+let LP = null, engineFault = false, booted = false;
+function loadEngine() {
+  const s = document.createElement('script');
+  s.src = ENGINE_URL;
+  s.onload = () => {
+    if (window.libphonenumber && window.libphonenumber.parsePhoneNumberFromString) { LP = window.libphonenumber; if (booted) goReady(); }
+    else engineFailed();
+  };
+  s.onerror = engineFailed;
+  document.head.appendChild(s);
+}
+function engineFailed() {
+  engineFault = true;
+  L(lamp.flt, 1); L(lamp.rdy, 0);
+  say('ENGINE FAULT - CHECK LINK', true);
+  $('faceMsg').textContent = ENGINE_FAULT_MSG;
+}
+function goReady() { L(lamp.rdy, 1); L(lamp.bsy, 0); kick(); }
+function bootSequence() {
+  L(lamp.pwr, 1);
+  const done = () => { booted = true; if (LP) goReady(); else say(engineFault ? 'ENGINE FAULT - CHECK LINK' : 'WARMING UP', engineFault); };
+  if (RM) return done();
+  const steps = [
+    [0,    () => { say('HCS-1'); L(lamp.rdy, 1); }],
+    [280,  () => { L(lamp.rdy, 0); L(lamp.bsy, 1); say('SELF TEST'); counters('8,888,888', '8,888,888', '8,888,888'); gaugeTo(100, false); }],
+    [900,  () => { counters('0', '0', '0'); gaugeTo(0, false); if (!engineFault) L(lamp.flt, 1); }],
+    [1150, () => { if (!engineFault) { L(lamp.flt, 0); say('SORTER AND LINE TESTER OK'); } L(lamp.bsy, 0); }],
+    [1700, done]
+  ];
+  steps.forEach(([t, fn]) => setTimeout(fn, t));
+}
+
+/* ---------- scanner ---------- */
+const scanner = $('scanner'), scanRows = $('scanRows');
+function scanPush(phone, ok) {
+  scanRows.prepend(el('div', { class: 'scan-row ' + (ok ? 'ok' : 'bad') },
+    el('span', { class: 'n', text: phone === '' ? '- blank -' : phone }), el('span', { class: 'v', text: ok ? 'OK' : 'FAULT' })));
+  while (scanRows.children.length > 6) scanRows.lastChild.remove();
+}
+function scanAlarm() {
+  if (!RM) { scanner.classList.remove('alarm'); void scanner.offsetWidth; scanner.classList.add('alarm'); }
+  Snd.buzz();
+}
+
+/* ---------- reject tape ---------- */
+const tapePaper = $('tapePaper'), tapeRows = $('tapeRows');
+let tapeCount = 0;
+const tapeRow = (phone, reason) => el('div', { class: 't-row' }, el('span', { text: phone === '' ? '- blank -' : phone }), el('span', { class: 'r', text: reason }));
+function tapeStart(name) { $('tapeHead').textContent = 'REJECT TAPE \u00B7 ' + name; tapePaper.classList.add('out'); }
+function tapePrint(phone, reason) {
+  tapeCount++;
+  if (tapeCount === TAPE_CAP + 1) tapeRows.appendChild(el('p', { class: 't-more', id: 'tMore' }));
+  if (tapeCount > TAPE_CAP) { $('tMore').textContent = '... and ' + fmt(tapeCount - TAPE_CAP) + ' more on the job card'; return; }
+  tapeRows.appendChild(tapeRow(phone, reason));
+  $('tapeScroll').scrollTop = 1e6;
+}
+function tapeReset() { tapeCount = 0; tapeRows.replaceChildren(); tapePaper.classList.remove('out', 'tear'); $('tearBtn').disabled = true; }
+
+/* ---------- saving the file ---------- */
+/* Inside Claude the page saves through Claude's download service. Anywhere else it is a normal browser download. */
+const hosted = !!(window.claude && typeof window.claude.use === 'function');
+let saver = null, saverKnown = !hosted;
+if (hosted) window.claude.use('downloads').then(ns => { saver = ns; }, () => {}).finally(() => { saverKnown = true; renderSaveState(); });
+
+function note(text, level) {
+  for (const p of document.querySelectorAll('.save-msg')) { p.textContent = text; p.className = 'save-msg ' + (level || ''); }
+}
+async function saveFile(filename, text) {
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  if (!hosted) {
+    const url = URL.createObjectURL(blob);
+    const a = el('a', { href: url, download: filename });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return note('Download started: ' + filename, 'good');
+  }
+  if (!saver) return note(saverKnown ? 'Saving files is not available in this view. Use Copy final CSV.' : 'Still getting the download ready. Press again in a few seconds.', 'warn');
+  try {
+    await saver.save({ filename, data: blob });
+    note('Saved ' + filename, 'good');
+  } catch (err) {
+    const code = err && err.code;
+    if (code === 'declined') note('Download cancelled.');
+    else if (code === 'rate_limited') note('A save prompt is already open. Finish that one, then press again.', 'warn');
+    else if (code === 'host_unavailable') note('This app cannot save files. Open this page in a browser on a computer.', 'warn');
+    else { saver = null; saverKnown = true; renderSaveState(); note('Saving files is not available in this view. Use Copy final CSV.', 'warn'); }
+  }
+}
+const finalCSV = () => buildCSV(result, links, nameOf, timeOf);
+function download() {
+  if (!result || !result.rows.length || busy) return;
+  Snd.click();
+  saveFile(OUT_NAME, finalCSV());
+}
+async function copyFinal() {
+  if (!result || !result.rows.length || busy) return;
+  try { await navigator.clipboard.writeText(finalCSV()); note('Copied. Paste it into a new file and save it with a .csv ending.', 'good'); }
+  catch { note('The browser blocked copying.', 'warn'); }
+}
+function renderSaveState() {
+  const noSave = hosted && saverKnown && !saver;
+  const ready = !!result && result.rows.length > 0 && !busy;
+  for (const b of document.querySelectorAll('.js-dl')) { b.hidden = noSave; b.disabled = !ready; }
+  for (const b of document.querySelectorAll('.js-copy')) { b.hidden = !noSave; b.disabled = !ready; }
+}
+
+/* ---------- cards in ---------- */
+function reject(message) {
+  $('faceMsg').textContent = message;
+  flashFault(); Snd.buzz();
+}
+/* A card that arrives in the middle of a run waits here until the run ends. */
+let idleWaiters = [];
+const whenIdle = () => (busy ? new Promise(resolve => idleWaiters.push(resolve)) : Promise.resolve());
+
+async function addFiles(files, droppedOn) {
+  if (!files.length) return;
+  if (!engineFault) $('faceMsg').textContent = '';
+  const fed = [];
+  for (const file of files) {
+    if (/\.(xlsx|xlsm|xls|numbers|ods)$/i.test(file.name)) { reject(`${file.name} is a spreadsheet file. Save it as CSV first (File, Save As, CSV), then insert the CSV.`); continue; }
+    let rows;
+    try { rows = parseCSV(await file.text()); }
+    catch { reject(`${file.name} could not be read.`); continue; }
+    if (rows.length < 2) { reject(`${file.name} has no data rows.`); continue; }
+    const kind = fileKind(rows[0]);
+    if (kind === 'unknown') {
+      reject(`${file.name} is not one of the two cards. The raw data needs a phone number column and a Zoom column. The links sheet needs Zoom Account, Topic Name, Joining Link and Webinar ID. This file has: ${rows[0].join(', ')}.`);
+      continue;
+    }
+    const data = kind === 'raw' ? readRaw(rows) : readLinks(rows);
+    while (busy) await whenIdle();
+    if (data.error) {
+      slotErr[kind] = data.error;
+      if (kind === 'raw') raw = null; else links = null;
+      reject(`${file.name}: ${data.error}`);
+      continue;
+    }
+    slotErr[kind] = '';
+    data.name = file.name;
+    if (kind === 'raw') raw = data; else links = data;
+    fed.push(kind);
+    if (droppedOn && droppedOn !== kind) $('faceMsg').textContent = `${file.name} is the ${kind === 'raw' ? 'raw calling data' : 'Zoom links sheet'}, so it went to slot ${kind === 'raw' ? 'A' : 'B'}.`;
+  }
+  if (fed.length) {
+    Snd.insert();
+    if (!RM) for (const kind of new Set(fed)) { const s = $('slot-' + kind); s.classList.remove('feed'); void s.offsetWidth; s.classList.add('feed'); }
+  }
+  note('');
+  kick();
+}
+
+function renderSlots() {
+  for (const kind of ['raw', 'links']) {
+    const data = kind === 'raw' ? raw : links, led = $('lamp-' + kind), txt = $('txt-' + kind);
+    if (slotErr[kind]) { led.className = 'led red on'; txt.textContent = 'FAULT \u00B7 CARD REJECTED'; }
+    else if (data) { led.className = 'led on'; txt.textContent = `${fmt(data.total)} ${kind === 'raw' ? 'LINES' : 'ACCOUNTS'} \u00B7 ${data.name}`; }
+    else { led.className = 'led amber'; txt.textContent = 'EMPTY'; }
+  }
+}
+
+/* Decides what happens next every time a card goes in or the engine comes up. */
+function kick() {
+  renderSlots();
+  if (engineFault) $('faceMsg').textContent = ENGINE_FAULT_MSG;
+  if (busy) { pending = true; return; }
+  if (!raw || !links) {
+    result = null;
+    counters(fmt(raw ? raw.total : 0), '0', '0'); gaugeTo(0, false);
+    tapeReset(); renderRack(); renderSaveState();
+    if (booted && !engineFault) say(!raw && !links ? 'READY - INSERT BOTH CARDS' : raw ? 'INSERT ZOOM LINKS CARD' : 'INSERT RAW DATA CARD');
+    return;
+  }
+  if (!LP || !booted) { if (booted && !engineFault) say('WARMING UP'); return; }
+  run();
+}
+
+/* One run: check every number (once per raw card), then match, order and print the cards. */
+function run() {
+  busy = true; result = null;
+  renderRack(); renderSaveState();
+  $('slots').classList.add('busy');
+  L(lamp.bsy, 1, true); L(lamp.rdy, 0);
+  const t0 = performance.now();
+  counters(fmt(raw.total), '0', '0');
+  if (raw.validated) return finish(t0, false);
+
+  tapeReset(); tapeStart(raw.name);
+  scanner.classList.add('live');
+  say('TESTING ' + raw.name, true);
+  gaugeTo(0);
+  const recs = raw.recs, total = raw.total;
+  let i = 0, ok = 0, bad = 0;
+  for (const b of raw.blank) { bad++; tapePrint('', 'EMPTY'); }
+  for (const d of raw.damaged) { bad++; tapePrint(d.text, 'EXCEL DAMAGED'); }
+
+  function step() {
+    const stop = Math.min(i + BATCH, recs.length);
+    let sample = null, faults = 0;
+    for (; i < stop; i++) {
+      const rec = recs[i], v = phoneVerdict(rec.phone, LP);
+      rec.ok = v.ok; rec.reason = v.reason || '';
+      if (v.ok) { ok++; sample = rec.phone; continue; }
+      bad++; faults++;
+      if (faults <= 3) scanPush(rec.phone, false);
+      tapePrint(rec.phone, rec.reason);
+    }
+    if (faults) scanAlarm();
+    counters(fmt(total), fmt(ok), fmt(bad));
+    gaugeTo(total ? ok / total * 100 : 0);
+    if (sample) scanPush(sample, true);
+    Snd.tick();
+    if (i < recs.length) return requestAnimationFrame(step);
+    raw.validated = true;
+    finish(t0, true);
+  }
+  requestAnimationFrame(step);
+}
+
+function finish(t0, liveTape) {
+  result = buildResult(raw, links, state.order);
+  lastMs = Math.round(performance.now() - t0);
+  scanner.classList.remove('live');
+  if (liveTape) for (const rec of result.unmatched) tapePrint(rec.phone, noMatchReason(rec));
+  else {
+    tapeReset();
+    if (result.rejects.length) { tapeStart(raw.name); for (const r of result.rejects) tapePrint(r.phone, r.reason); }
+  }
+  $('tearBtn').disabled = !result.rejects.length;
+  const kept = result.rows.length, removed = result.removed;
+  counters(fmt(result.total), fmt(kept), fmt(removed));
+  gaugeTo(result.total ? kept / result.total * 100 : 0);
+
+  busy = false;
+  $('slots').classList.remove('busy');
+  L(lamp.bsy, 0); L(lamp.rdy, 1);
+  renderRack(); renderSaveState();
+
+  if (!kept) { say('NO LINES LEFT - CHECK THE CARDS', true); flashFault(); Snd.buzz(); }
+  else if (removed) { say(`${fmt(kept)} READY - ${fmt(removed)} CUT`, true); Snd.stamp(); }
+  else { say('ALL LINES VALID @'); Snd.chime(); if (!RM) lampChase(); }
+  const waiters = idleWaiters; idleWaiters = [];
+  for (const resume of waiters) resume();
+  if (pending) { pending = false; kick(); }
+}
+
+/* ---------- paper cards ---------- */
+function renderRack() {
+  const rack = $('rack');
+  rack.replaceChildren();
+  if (!result) return;
+  rack.append(jobCard(), sessionsCard(), previewCard());
+  renderNotes(); renderPreview(); fitAll();
+}
+
+/* A session-name box is as tall as its text, so a long name shows in full. */
+function fit(box) { box.style.height = 'auto'; box.style.height = box.scrollHeight + 2 + 'px'; }
+function fitAll() { for (const box of document.querySelectorAll('textarea.pin')) fit(box); }
+addEventListener('resize', fitAll);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+
+function jobCard() {
+  const r = result, kept = r.rows.length, pct = r.total ? kept / r.total * 100 : 0;
+  const stat = (cls, value, label) => el('span', { class: 'jc-stat ' + cls }, el('b', { text: value }), el('i', { text: label }));
+  const cutPct = r.total ? Math.max(r.removed / r.total * 100, r.removed ? .8 : 0) : 0;
+  const card = el('article', { class: 'jobcard stamped' },
+    el('span', { class: 'stamp' + (kept ? '' : ' bad'), text: !kept ? 'NO OUTPUT' : r.removed ? 'CLEANED \u2713' : 'ALL VALID \u2713' }),
+    el('div', { class: 'jc-top' },
+      el('span', { class: 'jc-name', text: OUT_NAME }),
+      el('span', { class: 'jc-meta', text: `${raw.name} + ${links.name} \u00B7 ${lastMs} ms` })),
+    el('div', { class: 'jc-stats' },
+      stat('', fmt(r.total), 'Lines in'), stat('k', fmt(kept), 'Kept'), stat('r', fmt(r.removed), 'Removed'), stat('', pct.toFixed(2) + '%', 'Quality')),
+    el('div', { class: 'jc-bar' }, el('span', { class: 'cut', style: `width:${cutPct}%` })),
+    el('ul', { class: 'jc-notes', id: 'jcNotes' }));
+
+  const foot = el('div', { class: 'jc-foot' },
+    keycap('\u2B07 Download final CSV', 'amberkey js-dl', download),
+    keycap('Copy final CSV', 'amberkey js-copy', copyFinal));
+  if (r.rejects.length) {
+    const tapeBox = el('div', { class: 'jc-tape' }, el('div', { class: 'tp' }));
+    let built = false;
+    const toggle = el('button', { type: 'button', class: 'ghostbtn', text: 'Show reject tape' });
+    toggle.addEventListener('click', () => {
+      Snd.click();
+      if (!built) {
+        built = true;
+        const tp = tapeBox.firstChild;
+        for (const rej of r.rejects.slice(0, TAPE_CAP)) tp.append(tapeRow(rej.phone, rej.reason));
+        if (r.rejects.length > TAPE_CAP) tp.append(el('p', { class: 't-more', text: '... and ' + fmt(r.rejects.length - TAPE_CAP) + ' more' }));
+      }
+      toggle.textContent = tapeBox.classList.toggle('open') ? 'Hide reject tape' : 'Show reject tape';
+    });
+    foot.append(toggle);
+    card.append(foot, tapeBox);
+  } else card.append(foot);
+  foot.append(el('p', { class: 'save-msg', role: 'status' }));
+  return card;
+}
+
+/* The lines under the totals on the job card: what was cut and why, and anything worth a look. */
+function renderNotes() {
+  const list = $('jcNotes');
+  if (!list || !result) return;
+  const r = result, items = [];
+  const used = e => r.counts.get(e.key) > 0;
+  if (r.invalid) items.push(['cut', 'Cut', `${linesWord(r.invalid)}: phone number not valid.`]);
+  if (raw.blank.length) items.push(['cut', 'Cut', `${linesWord(raw.blank.length)}: no phone number.`]);
+  if (raw.damaged.length) items.push(['cut', 'Cut', `${linesWord(raw.damaged.length)}: phone number turned into a form like 9.19E+11, usually by Excel. Export the raw data again without opening it in Excel.`]);
+  if (r.unmatched.length) {
+    const top = [...r.unmatchedCounts].sort((a, b) => b[1] - a[1]);
+    const shown = top.slice(0, 6).map(([zoom, n]) => `${zoom} (${fmt(n)})`).join(', ') + (top.length > 6 ? ` and ${top.length - 6} more` : '');
+    items.push(['cut', 'Cut', `${linesWord(r.unmatched.length)}: valid number, but the Zoom value is not in the links sheet: ${shown}. Add the account to the links sheet and insert it again.`,
+      { label: 'Download these lines', run: () => saveFile('Hooman_Calling_Unmatched_Rows.csv', rawRowsCSV(raw, r.unmatched)) }]);
+  }
+  if (!r.rows.length) items.push(['cut', 'Stop', 'Nothing is left for the file. Check that both cards are for the same day.']);
+  if (links.repeats.length) items.push(['chk', 'Check', `The links sheet lists ${[...new Set(links.repeats)].join(', ')} more than once. The first row for each account is used.`]);
+  const noLink = links.list.filter(e => used(e) && !/^https?:\/\//i.test(e.link)).map(e => e.account);
+  if (noLink.length) items.push(['chk', 'Check', `No valid joining link for ${noLink.join(', ')}.`]);
+  const badId = links.list.filter(e => used(e) && (!e.id || /e\+/i.test(e.id))).map(e => e.account);
+  if (badId.length) items.push(['chk', 'Check', `The webinar ID is missing or damaged for ${badId.join(', ')}.`]);
+  const noTime = links.list.filter(e => used(e) && !timeOf(e)).map(e => e.account);
+  if (noTime.length) items.push(['chk', 'Check', `No session time for ${noTime.join(', ')}. The time column will be empty for those lines.`]);
+  if (!raw.hasCountryCode) items.push(['inf', 'Note', 'The raw data has no country code column, so numbers are read as they are.']);
+  if (r.repeated.length) items.push(['inf', 'Note', `${linesWord(r.repeated.length)} repeat a phone number already in the file. Every copy is kept.`]);
+  if (!r.removed) items.unshift(['ok', 'Pass', 'Every line has a valid phone number and a Zoom account from the links sheet.']);
+
+  list.replaceChildren(...items.map(([cls, label, text, action]) => {
+    const body = el('span', { text });
+    if (action) body.append(' ', el('button', { type: 'button', class: 'ghostbtn inline', text: action.label, onclick: action.run }));
+    return el('li', { class: cls }, el('span', { class: 'k', text: label }), body);
+  }));
+}
+
+function sessionsCard() {
+  const body = el('tbody');
+  for (const e of links.list) {
+    const k = ovKey(e), n = result.counts.get(e.key);
+
+    const nameReset = el('button', { type: 'button', class: 'ghostbtn inline', text: 'Reset', hidden: !(k in state.nameOv) });
+    const nameInput = el('textarea', { class: 'pin', id: 'name-' + e.key, rows: '1', value: nameOf(e), autocomplete: 'off', 'aria-label': 'Session name for ' + e.account });
+    nameInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); nameInput.blur(); } });
+    nameInput.addEventListener('input', () => {
+      if (/[\r\n]/.test(nameInput.value)) nameInput.value = nameInput.value.replace(/[\r\n]+/g, ' ');
+      const v = nameInput.value.trim();
+      if (v && v !== e.clean) state.nameOv[k] = v; else delete state.nameOv[k];
+      nameReset.hidden = !(k in state.nameOv);
+      fit(nameInput); renderPreview();
+    });
+    nameInput.addEventListener('change', () => { if (!nameInput.value.trim()) { nameInput.value = e.clean; fit(nameInput); } });
+    nameReset.addEventListener('click', () => { delete state.nameOv[k]; nameInput.value = e.clean; nameReset.hidden = true; fit(nameInput); renderPreview(); });
+
+    const timeReset = el('button', { type: 'button', class: 'ghostbtn inline', text: 'Reset', hidden: !(k in state.timeOv) });
+    const timeInput = el('input', { type: 'text', class: 'pin time', id: 'time-' + e.key, value: timeOf(e), autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Time for ' + e.account });
+    const setTime = v => {
+      if (v && v !== state.time) state.timeOv[k] = v; else delete state.timeOv[k];
+      timeReset.hidden = !(k in state.timeOv);
+      renderPreview(); renderNotes();
+    };
+    timeInput.addEventListener('input', () => setTime(timeInput.value.trim()));
+    timeInput.addEventListener('change', () => { const v = normTime(timeInput.value); timeInput.value = v || state.time; setTime(v); });
+    timeReset.addEventListener('click', () => { timeInput.value = state.time; setTime(''); });
+
+    body.append(el('tr', null,
+      el('td', null, el('span', { class: 'acct', text: e.account })),
+      el('td', null, nameInput, el('div', { class: 'cell-sub' }, e.topic !== e.clean && el('span', { class: 'from', text: 'Topic: ' + e.topic }), nameReset)),
+      el('td', null, timeInput, el('div', { class: 'cell-sub' }, timeReset)),
+      el('td', null, el('div', { class: 'wid', text: e.id }), el('div', { class: 'wlink', text: e.link })),
+      el('td', { class: 'num' }, n ? fmt(n) : el('span', { class: 'none', text: 'none' }))));
+  }
+  const head = el('thead', null, el('tr', null,
+    el('th', { text: 'Zoom account' }), el('th', { text: 'Session name in the file' }), el('th', { text: 'Time' }),
+    el('th', { text: 'Webinar ID and joining link' }), el('th', { class: 'num', text: 'Lines' })));
+  const foot = el('tfoot', null, el('tr', null, el('td', { colspan: '4', text: 'Lines in the file' }), el('td', { class: 'num', text: fmt(result.rows.length) })));
+  return el('article', { class: 'jobcard' },
+    el('div', { class: 'jc-top' },
+      el('span', { class: 'jc-title', text: 'Sessions' }),
+      el('span', { class: 'jc-meta', text: 'Session name = topic without the dash, the date and anything in brackets. Edit a name or time and the file follows.' })),
+    el('div', { class: 'tscroll' }, el('table', { class: 'ptable sessions' }, head, body, foot)));
+}
+
+function previewCard() {
+  return el('article', { class: 'jobcard' },
+    el('div', { class: 'jc-top' }, el('span', { class: 'jc-title', text: 'Output preview' }), el('span', { class: 'jc-meta', id: 'previewNote' })),
+    el('div', { class: 'tscroll' }, el('table', { class: 'ptable preview' },
+      el('thead', null, el('tr', null, OUT_HEADER.map(h => el('th', { text: h })))),
+      el('tbody', { id: 'previewBody' }))));
+}
+function renderPreview() {
+  const body = $('previewBody');
+  if (!body || !result) return;
+  const shown = Math.min(PREVIEW_ROWS, result.rows.length);
+  body.replaceChildren();
+  for (let i = 0; i < shown; i++) {
+    const rec = result.rows[i], e = links.map.get(rec.key);
+    body.append(el('tr', null,
+      el('td', { text: rec.phone }), el('td', { class: 'wrap', text: nameOf(e) }), el('td', { text: timeOf(e) }),
+      el('td', { class: 'link', text: e.link }), el('td', { text: e.id })));
+  }
+  $('previewNote').textContent = result.rows.length > shown
+    ? `First ${shown} of ${linesWord(result.rows.length)}, exactly as they will be in the file.`
+    : `All ${linesWord(result.rows.length)}, exactly as they will be in the file.`;
+}
+function syncTimes() {
+  for (const e of links ? links.list : []) {
+    const input = $('time-' + e.key);
+    if (input && !(ovKey(e) in state.timeOv)) input.value = state.time;
+  }
+}
+
+/* ---------- single line tester ---------- */
+const ltIn = $('ltIn'), ltRead = $('ltRead'), ltOk = $('ltOk'), ltBad = $('ltBad');
+function lineTest() {
+  const text = ltIn.value;
+  if (!text.trim()) { L(ltOk, 0); L(ltBad, 0); ltRead.textContent = '\u00A0'; return; }
+  if (!LP) { ltRead.textContent = engineFault ? 'ENGINE FAULT' : 'ENGINE WARMING UP...'; return; }
+  const v = phoneVerdict(text, LP);
+  if (v.ok) {
+    const n = LP.parsePhoneNumberFromString('+' + text.replace(/\D/g, ''));
+    L(ltOk, 1); L(ltBad, 0);
+    ltRead.replaceChildren(el('span', { class: 'ok', text: 'VALID' }), ` \u00B7 +${n.countryCallingCode}${n.country ? ' ' + n.country : ''} \u00B7 WOULD BE KEPT`);
+  } else {
+    L(ltOk, 0); L(ltBad, 1);
+    ltRead.replaceChildren(el('span', { class: 'bad', text: v.reason }), ' \u00B7 WOULD BE CUT');
+  }
+}
+
+/* ---------- start ---------- */
+function start(saved) {
+  if (saved && typeof saved === 'object') {
+    if (typeof saved.time === 'string') state.time = saved.time;
+    if (saved.order === 'raw' || saved.order === 'grouped') state.order = saved.order;
+    if (saved.nameOv && typeof saved.nameOv === 'object') state.nameOv = saved.nameOv;
+    if (saved.timeOv && typeof saved.timeOv === 'object') state.timeOv = saved.timeOv;
+    if (typeof saved.sound === 'boolean') state.sound = saved.sound;
+  }
+  const showOrder = () => {
+    $('orderSwitch').setAttribute('aria-pressed', state.order === 'grouped');
+    $('orderLbl').textContent = state.order === 'grouped' ? 'GROUPED BY SESSION' : 'RAW CARD ORDER';
+  };
+  $('time-all').value = state.time;
+  $('sndSwitch').setAttribute('aria-pressed', state.sound);
+  showOrder();
+
+  addEventListener('pointerdown', Snd.boot, { once: true });
+  addEventListener('keydown', Snd.boot, { once: true });
+  $('sndSwitch').addEventListener('click', () => {
+    state.sound = !state.sound;
+    $('sndSwitch').setAttribute('aria-pressed', state.sound);
+    Snd.boot(); Snd.setOn(state.sound); Snd.click();
+  });
+  $('orderSwitch').addEventListener('click', () => {
+    state.order = state.order === 'grouped' ? 'raw' : 'grouped';
+    showOrder(); Snd.click();
+    if (result && !busy) { result = buildResult(raw, links, state.order); renderRack(); renderSaveState(); }
+  });
+  const timeChanged = () => { syncTimes(); renderPreview(); renderNotes(); };
+  $('time-all').addEventListener('input', () => { state.time = $('time-all').value.trim(); timeChanged(); });
+  $('time-all').addEventListener('change', () => { state.time = $('time-all').value = normTime($('time-all').value); timeChanged(); });
+
+  for (const kind of ['raw', 'links']) {
+    $('file-' + kind).addEventListener('change', ev => { const files = [...ev.target.files]; ev.target.value = ''; addFiles(files, kind); });
+  }
+  const hasFiles = ev => !!ev.dataTransfer && [...ev.dataTransfer.types].includes('Files');
+  let depth = 0;
+  addEventListener('dragenter', ev => { if (hasFiles(ev)) { ev.preventDefault(); depth++; $('slots').classList.add('drag'); } });
+  addEventListener('dragover', ev => { if (hasFiles(ev)) ev.preventDefault(); });
+  addEventListener('dragleave', ev => { if (hasFiles(ev) && --depth <= 0) { depth = 0; $('slots').classList.remove('drag'); } });
+  addEventListener('drop', ev => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault(); depth = 0; $('slots').classList.remove('drag');
+    const slot = ev.target.closest ? ev.target.closest('.slot') : null;
+    addFiles([...ev.dataTransfer.files], slot ? slot.id.replace('slot-', '') : null);
+  });
+
+  $('dlBtn').addEventListener('click', download);
+  $('copyBtn').addEventListener('click', copyFinal);
+  $('tearBtn').addEventListener('click', () => {
+    Snd.tear();
+    if (RM) tapeReset(); else { tapePaper.classList.add('tear'); setTimeout(tapeReset, 380); }
+  });
+
+  for (const key of '1 2 3 4 5 6 7 8 9 + 0 \u232B'.split(' ')) {
+    $('pad').appendChild(el('button', { type: 'button', class: 'padkey', 'aria-label': key === '\u232B' ? 'Backspace' : key, onclick: () => {
+      Snd.click();
+      ltIn.value = key === '\u232B' ? ltIn.value.slice(0, -1) : ltIn.value + key;
+      lineTest();
+    } }, el('span', { text: key })));
+  }
+  let ltTimer = null;
+  ltIn.addEventListener('input', () => { clearTimeout(ltTimer); ltTimer = setTimeout(lineTest, 140); });
+
+  renderSlots(); renderSaveState();
+  loadEngine();
+  bootSequence();
+}
+
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => state);
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+</script>
+</body>
+</html>
